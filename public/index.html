@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a2744" />
+  <title>Boundshot — browser artillery</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect fill=%22%23ffb020%22 width=%2232%22 height=%2232%22 rx=%226%22/><text x=%2216%22 y=%2222%22 text-anchor=%22middle%22 font-size=%2216%22>💥</text></svg>" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <!-- Title / mode select -->
+    <div id="screen-title" class="screen">
+      <div class="panel title-panel">
+        <h1 class="logo">BOUND<span>SHOT</span></h1>
+        <p class="tagline">Turn-based artillery · online multiplayer</p>
+        <p class="build-version" id="title-version" aria-live="polite">…</p>
+        <div class="btn-col">
+          <button class="btn primary" id="btn-vs-ai">⚔  vs AI</button>
+          <button class="btn" id="btn-vs-friend">👥  vs Friend (hotseat)</button>
+          <button class="btn online" id="btn-online">🌐  Online Multiplayer</button>
+        </div>
+        <label class="name-row" for="display-name">Display name
+          <input id="display-name" maxlength="12" placeholder="Pilot" autocomplete="nickname" />
+        </label>
+        <p class="hint">Pick a tank → move → aim → fire. Wind matters!</p>
+      </div>
+    </div>
+
+    <!-- Tank pick -->
+    <div id="screen-pick" class="screen hidden">
+      <div class="panel pick-panel">
+        <h2 id="pick-title">Player 1 — choose your tank</h2>
+        <div id="tank-grid" class="tank-grid"></div>
+        <button class="btn ghost" id="btn-pick-back">← Back</button>
+      </div>
+    </div>
+
+    <!-- In-game HUD (DOM overlay) -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-team" id="hud-team-a">
+          <div class="hud-team-title">Azure <span class="alive-count" id="hud-alive-a">1</span></div>
+          <div class="hud-team-list" id="hud-list-a"></div>
+        </div>
+        <div class="hud-center">
+          <div class="map-name" id="hud-map-name">Rolling Meadows</div>
+          <div class="wind-gauge wind-dial-wrap" id="wind-gauge" title="Wind">
+            <div class="wind-dial" id="wind-dial" aria-hidden="true">
+              <div class="wind-dial-face">
+                <span class="wind-tick wind-tick-l">L</span>
+                <span class="wind-tick wind-tick-c">·</span>
+                <span class="wind-tick wind-tick-r">R</span>
+                <div class="wind-needle" id="wind-needle"></div>
+              </div>
+            </div>
+            <div class="wind-readout">
+              <span id="wind-val">0</span>
+              <span class="wind-deg" id="wind-deg">0°</span>
+            </div>
+          </div>
+          <div class="turn-info" id="turn-info">P1 turn</div>
+          <div class="turn-timer" id="turn-timer"></div>
+          <div class="mode-badge" id="hud-mode">1v1</div>
+        </div>
+        <div class="hud-team right" id="hud-team-b">
+          <div class="hud-team-title">Crimson <span class="alive-count" id="hud-alive-b">1</span></div>
+          <div class="hud-team-list" id="hud-list-b"></div>
+        </div>
+      </div>
+      <!-- Mid-left delay / turn-order rail (P0.2 Feel) -->
+      <div id="hud-score" class="hud-score compact" role="status" aria-live="polite" aria-label="My Team 0 : 0 Enemy">
+        <span class="score-side mine team-azure" id="score-side-mine"><span class="score-label">My Team</span> <b id="score-mine">0</b></span>
+        <span class="score-sep">:</span>
+        <span class="score-side enemy team-crimson" id="score-side-enemy"><b id="score-enemy">0</b> <span class="score-label">Enemy</span></span>
+        <div class="score-series hidden" id="score-series"></div>
+      </div>
+      <aside id="hud-delay-rail" class="hud-delay-rail" aria-label="Turn delay order">
+        <div class="delay-rail-head">ORDER</div>
+        <div class="delay-rail-rows" id="hud-delay-rows"></div>
+      </aside>
+      <div class="hud-bottom">
+        <div class="aim-readout">
+          <span class="aim-last">LAST <b id="hud-last-angle">—</b></span>
+          <span>∠ <b id="hud-angle">45°</b></span>
+          <span>⚡ <b id="hud-power">50%</b></span>
+          <span>⛽ <b id="hud-fuel">100</b></span>
+          <span class="haymaker-meter-hud" title="Haymaker Meter">◉ <b id="hud-haymaker-meter">0</b></span>
+        </div>
+        <div class="weapon-row" id="weapon-row"></div>
+        <!-- Items lite: three once-per-match items (F1–F3 / Q E R) -->
+        <div class="item-row" id="item-row" role="group" aria-label="Items (once per match, one per turn)"></div>
+        <div class="controls-hint" id="controls-hint" role="status">
+          <span class="controls-hint-text" id="controls-hint-text">A/D move · ↑↓ aim · 1/2/Haymaker · F1–F3 (Q/E/R) items · hold Space · P pass · Esc/X cancel · M mute</span>
+          <button type="button" class="hint-dismiss" id="hint-dismiss" aria-label="Dismiss tip" title="Dismiss">×</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Combat popups (slice 2): CRITICAL!! / N HIT!! / TRICK SHOT! stack -->
+    <div id="combat-popups" class="combat-popups" role="status" aria-live="polite" aria-atomic="false"></div>
+
+    <!-- Oscillating power meter -->
+    <div id="power-bar-wrap" class="power-bar-wrap hidden">
+      <div class="power-bar-label">
+        <span class="power-dir" id="power-dir" aria-hidden="true">▲</span>
+        POWER
+        <span class="power-cancel-hint">Esc cancel</span>
+      </div>
+      <div class="power-bar">
+        <div class="power-ticks" aria-hidden="true"></div>
+        <div class="power-end power-end-min" aria-hidden="true"></div>
+        <div class="power-end power-end-max" aria-hidden="true"></div>
+        <div class="power-fill" id="power-fill"></div>
+      </div>
+    </div>
+    <!-- Slice 3: slim MOVE fuel gauge (under power bar; visible while charging too) -->
+    <div id="move-gauge-wrap" class="move-gauge-wrap hidden" title="MOVE fuel" aria-label="Move fuel">
+      <span class="move-gauge-label">MOVE <b id="move-gauge-val">0</b></span>
+      <div class="move-gauge" aria-hidden="true">
+        <div class="move-gauge-fill" id="move-gauge-fill"></div>
+      </div>
+    </div>
+
+
+    <!-- Online lobby -->
+    <div id="screen-lobby" class="screen hidden">
+      <div class="panel lobby-panel wide">
+        <h2>Online Lobby</h2>
+        <p class="lobby-status" id="lobby-status">Connecting…</p>
+
+        <div class="mode-picker" id="mode-picker">
+          <span class="picker-label">Match size</span>
+          <div class="mode-btns" id="mode-btns">
+            <button type="button" class="mode-btn active" data-mode="1v1">1v1</button>
+            <button type="button" class="mode-btn" data-mode="2v2">2v2</button>
+            <button type="button" class="mode-btn" data-mode="3v3">3v3</button>
+          </div>
+        </div>
+
+        <div class="map-picker" id="map-picker">
+          <span class="picker-label">Map <small>(host pick · Quick = random)</small></span>
+          <div class="map-thumbs" id="map-thumbs"></div>
+        </div>
+
+        <div class="btn-col" id="lobby-actions">
+          <button class="btn primary" id="btn-quick">⚡  Quick Match</button>
+          <button class="btn" id="btn-create-room">＋  Create Room</button>
+          <div class="join-row">
+            <input id="join-code" maxlength="8" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" />
+            <button class="btn" id="btn-join-room">Join</button>
+          </div>
+        </div>
+        <div id="lobby-waiting" class="lobby-waiting hidden">
+          <p id="waiting-text">Waiting for players…</p>
+          <p class="room-code-line">Room <b id="room-code-display">————</b>
+            <button type="button" class="btn tiny" id="btn-copy-link">Copy link</button>
+          </p>
+          <p class="lobby-meta" id="waiting-meta"></p>
+          <button class="btn ghost" id="btn-cancel-wait">Cancel</button>
+        </div>
+        <button class="btn ghost" id="btn-lobby-back">← Back</button>
+        <p class="disclaimer">Rooms live in server memory — deploys wipe open lobbies. Friendly fire off for teammates.</p>
+      </div>
+    </div>
+
+    <!-- Online tank pick / ready -->
+    <div id="screen-online-pick" class="screen hidden">
+      <div class="panel pick-panel">
+        <h2 id="online-pick-title">Choose your tank</h2>
+        <p class="lobby-status" id="online-pick-status">Room · waiting</p>
+        <div id="online-host-map" class="host-map-row hidden">
+          <span class="picker-label">Host map</span>
+          <div class="map-thumbs compact" id="online-map-thumbs"></div>
+        </div>
+        <div id="online-tank-grid" class="tank-grid"></div>
+        <div class="ready-row">
+          <button class="btn primary" id="btn-online-ready" disabled>Ready</button>
+          <button class="btn ghost" id="btn-online-pick-leave">Leave room</button>
+        </div>
+        <div id="online-peers" class="online-peers"></div>
+      </div>
+    </div>
+    <!-- Game over -->
+    <div id="screen-over" class="screen hidden">
+      <div class="panel over-panel">
+        <h2 id="over-title">Victory!</h2>
+        <p id="over-sub"></p>
+        <div id="over-score" class="over-score" aria-live="polite"></div>
+        <div class="btn-col">
+          <button class="btn primary" id="btn-rematch">🔄  Rematch</button>
+          <button class="btn" id="btn-menu">⌂  Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- On-screen touch controls (phones/tablets / coarse pointer / narrow) -->
+    <div id="touch-pad" class="touch-pad hidden" aria-hidden="true">
+      <div class="touch-cluster touch-cluster-left" role="group" aria-label="Move and aim">
+        <button type="button" class="touch-btn touch-aim" data-act="aim-up" aria-label="Aim up">▲</button>
+        <button type="button" class="touch-btn touch-move" data-act="move-left" aria-label="Move left">◀</button>
+        <button type="button" class="touch-btn touch-move" data-act="move-right" aria-label="Move right">▶</button>
+        <button type="button" class="touch-btn touch-aim" data-act="aim-down" aria-label="Aim down">▼</button>
+      </div>
+      <div class="touch-cluster touch-cluster-items" id="touch-items" role="group" aria-label="Items"></div>
+      <div class="touch-cluster touch-cluster-right" role="group" aria-label="Fire, pass, and cancel">
+        <button type="button" class="touch-btn touch-cancel" data-act="cancel" aria-label="Cancel">CANCEL</button>
+        <button type="button" class="touch-btn touch-pass" data-act="pass" aria-label="Pass turn">PASS</button>
+        <button type="button" class="touch-btn touch-fire" data-act="fire" aria-label="Hold to charge, release to fire">FIRE</button>
+      </div>
+    </div>
+
+    <!-- Soft update prompt (non-blocking during match) -->
+    <div id="update-banner" class="update-banner hidden" role="status" aria-live="polite">
+      <span>New version available</span>
+      <button type="button" class="btn tiny" id="btn-refresh-now">Refresh</button>
+      <button type="button" class="hint-dismiss" id="btn-refresh-later" aria-label="Dismiss">×</button>
+    </div>
+
+    <div id="build-badge" class="build-badge" title="Build version" aria-hidden="false">…</div>
+
+    <button id="btn-mute" class="mute-btn" title="Mute (M)">🔊</button>
+  </div>
+  <script src="/js/analytics.js"></script>
+  <script type="module" src="/js/game.js"></script>
+</body>
+</html>

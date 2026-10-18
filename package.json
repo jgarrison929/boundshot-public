@@ -1,0 +1,49 @@
+{
+  "name": "boundshot",
+  "version": "1.12.3",
+  "description": "Boundshot - a browser multiplayer artillery game (vanilla JS + canvas, Node + WebSocket)",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/balance-test.js && node scripts/delay-turns-test.js && node scripts/tanks-test.js && node scripts/online-tanks-test.js && node scripts/pass-move-test.js && node scripts/weapon-slots-test.js && node scripts/weapons-haymaker-test.js && node scripts/wind-test.js && node --test scripts/analytics-test.js",
+    "test:browser": "node scripts/mp-modes-test.js && node scripts/mp-test.js && node scripts/mobile-test.js && node scripts/hud-test.js && node scripts/delay-rail-test.js && node scripts/items-test.js && node scripts/popups-test.js && node scripts/tilt-test.js && node scripts/launch-tilt-test.js && node scripts/pit-test.js && node scripts/rematch-test.js && node scripts/hitfx-test.js && node scripts/damage-target-test.js && node scripts/team-score-test.js && node scripts/pick-layout-test.js && node scripts/hotfix-1101-test.js && node scripts/hotfix-1102-test.js && node scripts/cpu-hang-test.js",
+    "test:mp": "node scripts/mp-test.js",
+    "test:modes": "node scripts/mp-modes-test.js",
+    "test:tilt": "node scripts/tilt-test.js",
+    "test:cpu": "node scripts/cpu-hang-test.js",
+    "test:pit": "node scripts/pit-test.js",
+    "test:mobile": "node scripts/mobile-test.js",
+    "test:rematch": "node scripts/rematch-test.js",
+    "test:hitfx": "node scripts/hitfx-test.js",
+    "test:hud": "node scripts/hud-test.js",
+    "test:launch-tilt": "node scripts/launch-tilt-test.js",
+    "test:weapons": "node scripts/weapon-slots-test.js",
+    "test:weapons-haymaker": "node scripts/weapons-haymaker-test.js",
+    "test:delay": "node scripts/delay-turns-test.js",
+    "test:delay-rail": "node scripts/delay-rail-test.js",
+    "test:damage": "node scripts/damage-target-test.js",
+    "test:items": "node scripts/items-test.js",
+    "test:popups": "node scripts/popups-test.js",
+    "test:pass": "node scripts/pass-move-test.js",
+    "test:hotfix": "node scripts/hotfix-1101-test.js && node scripts/hotfix-1102-test.js",
+    "test:score": "node scripts/team-score-test.js",
+    "test:analytics": "node --test scripts/analytics-test.js",
+    "test:online-tanks": "node scripts/online-tanks-test.js",
+    "test:wind": "node scripts/wind-test.js",
+    "test:balance": "node scripts/balance-test.js",
+    "test:tanks": "node scripts/tanks-test.js",
+    "test:pick": "node scripts/pick-layout-test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.18.0"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}
